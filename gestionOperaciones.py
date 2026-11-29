@@ -5,20 +5,22 @@ class destino:
         self.precioKg = precioKg
 
 class RegistroPasaje:
-    def __init__(self, pasajero: str, destino: destino, asiento: int, total: float, medioPago: str):
+    def __init__(self, pasajero: str, destino: destino, asiento: int, total: float, medioPago: str, vuelo=None):
         self.pasajero = pasajero
         self.destino = destino
         self.asiento = asiento
         self.total = total
         self.medioPago = medioPago
+        self.vuelo = vuelo  # vuelo al que quedó asignado el pasaje (None si no se indicó)
 
 class RegistroEncomienda:
-    def __init__(self, remitente: str, destino: destino, pesoKg: float, total: float, medioPago: str):
+    def __init__(self, remitente: str, destino: destino, pesoKg: float, total: float, medioPago: str, vuelo=None):
         self.remitente = remitente
         self.destino = destino
         self.pesoKg = pesoKg
         self.total = total
         self.medioPago = medioPago
+        self.vuelo = vuelo  # vuelo en que viaja la encomienda (None si no se indicó)
 
 class GestorPasajesEncomiendas:
     def __init__(self):
@@ -55,15 +57,28 @@ class GestorPasajesEncomiendas:
         medioPago: str,
         cantidadVuelos: int = 0,
         emergencia: bool = False,
+        vueloasignado=None,
     ) -> RegistroPasaje:
         if nombreDestino not in self.destinos:
             raise ValueError(f"Destino no válido: {nombreDestino}")
-        if any(p.destino.nombre == nombreDestino and p.asiento == asiento for p in self.pasajes):
+
+        if vueloasignado is not None:
+            # Con vuelo real: el asiento se verifica y ocupa en el avión de ese vuelo
+            if vueloasignado.getdestino() != nombreDestino:
+                raise ValueError(f"El vuelo {vueloasignado.getcodigo()} no va a {nombreDestino}.")
+            elegido = None
+            for disponible in vueloasignado.asientosdisponibles():
+                if disponible.getnumero() == asiento:
+                    elegido = disponible
+                    break
+            if elegido is None or not elegido.ocupar():
+                raise ValueError(f"El asiento {asiento} no está disponible en el vuelo {vueloasignado.getcodigo()}.")
+        elif any(p.destino.nombre == nombreDestino and p.asiento == asiento for p in self.pasajes):
             raise ValueError(f"El asiento {asiento} ya está ocupado para {nombreDestino}.")
 
         destino = self.destinos[nombreDestino]
         total = self.calcularTotal(destino.precioPasaje, cantidadVuelos, emergencia)
-        registro = RegistroPasaje(pasajero, destino, asiento, total, medioPago)
+        registro = RegistroPasaje(pasajero, destino, asiento, total, medioPago, vueloasignado)
         self.pasajes.append(registro)
         return registro
 
@@ -76,19 +91,27 @@ class GestorPasajesEncomiendas:
         cargaMaximaKg: float = 1800.0,
         cantidadVuelos: int = 0,
         emergencia: bool = False,
+        vueloasignado=None,
     ) -> RegistroEncomienda:
         if nombreDestino not in self.destinos:
             raise ValueError(f"Destino no válido: {nombreDestino}")
         if pesoKg <= 0:
             raise ValueError("El peso debe ser mayor a 0 kg.")
 
-        cargaActual = sum(e.pesoKg for e in self.encomiendas if e.destino.nombre == nombreDestino)
-        if cargaActual + pesoKg > cargaMaximaKg:
-            raise ValueError("Se excede la capacidad máxima de carga disponible.")
+        if vueloasignado is not None:
+            # Con vuelo real: la encomienda viaja en ese vuelo, según su carga disponible
+            if vueloasignado.getdestino() != nombreDestino:
+                raise ValueError(f"El vuelo {vueloasignado.getcodigo()} no va a {nombreDestino}.")
+            if not vueloasignado.asignarcarga(pesoKg):
+                raise ValueError(f"El vuelo {vueloasignado.getcodigo()} no tiene carga disponible para {pesoKg} kg.")
+        else:
+            cargaActual = sum(e.pesoKg for e in self.encomiendas if e.destino.nombre == nombreDestino)
+            if cargaActual + pesoKg > cargaMaximaKg:
+                raise ValueError("Se excede la capacidad máxima de carga disponible.")
 
         destino = self.destinos[nombreDestino]
         montoBase = pesoKg * destino.precioKg
         total = self.calcularTotal(montoBase, cantidadVuelos, emergencia)
-        registro = RegistroEncomienda(remitente, destino, pesoKg, total, medioPago)
+        registro = RegistroEncomienda(remitente, destino, pesoKg, total, medioPago, vueloasignado)
         self.encomiendas.append(registro)
         return registro
