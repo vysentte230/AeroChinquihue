@@ -88,14 +88,14 @@ class VentanaAeroChinquihue(QMainWindow):
 
         g2 = QGroupBox("Destino y Reserva")
         f2 = QFormLayout(g2)
-        
+
         IVA= 1.19
         self.combo_dest = QComboBox()
         for d, (pb, pk) in DESTINOS.items():
-            pb_iva = round(pb * IVA)
-            pk_iva = round(pk * IVA)
+            pb = round(pb * IVA)
+            pk = round(pk * IVA)
             self.combo_dest.addItem(
-                f"{d} — Boleto {clp(pb_iva)} | Encomienda {clp(pk_iva)}/kg (IVA incl.)",
+                f"{d} — Boleto {clp(pb)} | Encomienda {clp(pk)}/kg (IVA incl.)",
                 d,
             )
 
