@@ -41,6 +41,15 @@ class GestorPasajesEncomiendas:
         }
         self.pasajes = []
         self.encomiendas = []
+        self.estadoemergencia = False  # al declararse, pasajes y encomiendas van con 100% de descuento
+
+    def declararestadoemergencia(self):
+        # Activa el estado de emergencia: se obvia el pago (100% de descuento)
+        self.estadoemergencia = True
+
+    def levantarestadoemergencia(self):
+        # Vuelve al funcionamiento normal
+        self.estadoemergencia = False
 
     def calcularTotal(self, montoBase: float, cantidadVuelos: int = 0, emergencia: bool = False) -> float:
             if emergencia:
@@ -61,6 +70,9 @@ class GestorPasajesEncomiendas:
     ) -> RegistroPasaje:
         if nombreDestino not in self.destinos:
             raise ValueError(f"Destino no válido: {nombreDestino}")
+
+        # Si hay estado de emergencia declarado, se aplica 100% de descuento a todo el mundo
+        emergencia = emergencia or self.estadoemergencia
 
         if vueloasignado is not None:
             # Con vuelo real: el asiento se verifica y ocupa en el avión de ese vuelo
@@ -97,6 +109,9 @@ class GestorPasajesEncomiendas:
             raise ValueError(f"Destino no válido: {nombreDestino}")
         if pesoKg <= 0:
             raise ValueError("El peso debe ser mayor a 0 kg.")
+
+        # Si hay estado de emergencia declarado, se aplica 100% de descuento a todo el mundo
+        emergencia = emergencia or self.estadoemergencia
 
         if vueloasignado is not None:
             # Con vuelo real: la encomienda viaja en ese vuelo, según su carga disponible

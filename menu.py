@@ -20,6 +20,7 @@ class menu:# type: ignore
         self.ocupacion = {}
         self.min_atraso = {}
         self.clima_listo = False
+        self.emergencia = False  # al declararse, pasajes y encomiendas van con 100% de descuento
 
     def guardar(self):
         with open("registros.json", "w", encoding="utf-8") as f:
@@ -41,6 +42,16 @@ class menu:# type: ignore
         pasajeros, kg = self.ocupacion.get((nave.modelo, h_base), (0, 0.0))
         return max(0, nave.capacidad - pasajeros), round(max(0.0, nave.peso_kg - kg), 2)
 
+    def aplicar_clima(self, h_base):
+        # Los horarios pueden variar por condiciones atmosféricas o temas logísticos:
+        # se asigna un atraso aleatorio (en minutos) a cada vuelo, una sola vez
+        if self.clima_listo:
+            return
+        for nave, _ in self.naves():
+            for h in HORARIOS:
+                self.min_atraso[(nave.modelo, h)] = random.choice([0, 0, 0, 5, 10, 15, 20, 30])
+        self.clima_listo = True
+
     def estado_txt(self, nave, h_base):
         pl, kl = self.libre(nave, h_base)
         txt = f"Queda espacio: {pl} pasajeros | {kl} kg"
@@ -54,13 +65,22 @@ class menu:# type: ignore
 
     def mostrar_menu(self):
         while True:
-            print("\n--- Menú Principal ---\n1. Elegir primera nave\n2. Elegir segunda nave\n3. Elegir tercera nave\n4. Ver registros guardados\n5. Salir")
+            print("\n--- Menú Principal ---")
+            if self.emergencia:
+                print(">>> ESTADO DE EMERGENCIA ACTIVO: 100% de descuento en pasajes y encomiendas <<<")
+            print("1. Elegir primera nave\n2. Elegir segunda nave\n3. Elegir tercera nave\n4. Ver registros guardados\n5. Declarar estado de emergencia (100% de descuento)\n6. Levantar estado de emergencia\n7. Salir")
             op = input("Seleccione una opción: ").strip()
             if op in ("1", "2", "3"):
                 self.elegir_nave(int(op))
             elif op == "4":
                 self.ver_registros()
             elif op == "5":
+                self.emergencia = True
+                print("Estado de emergencia DECLARADO: los pasajes y encomiendas se otorgan con 100% de descuento.")
+            elif op == "6":
+                self.emergencia = False
+                print("Estado de emergencia LEVANTADO: se cobra con normalidad.")
+            elif op == "7":
                 print("Gracias por usar el sistema de AeroChinquihue.")
                 return
             else:
@@ -146,6 +166,8 @@ class menu:# type: ignore
         nombres = [input(f"Nombre del pasajero {i}: ").strip() or f"Pasajero {i}" for i in range(1, cant + 1)]
         hs = self.hora_txt(h_base, self.min_atraso.get(c, 0))
         total = pb * cant
+        if self.emergencia:
+            total = 0  # estado de emergencia: se obvia el pago
         self.ocupacion[c] = (pasajeros + cant, kg)
         self._add_vuelo(nave, h_base, hs, dest)
         self.registros["pasajes"].append({
@@ -176,6 +198,8 @@ class menu:# type: ignore
         rem = input("Nombre de quien deja la encomienda: ").strip() or "Remitente"
         hs = self.hora_txt(h_base, self.min_atraso.get(c, 0))
         total = int(pk * peso)
+        if self.emergencia:
+            total = 0  # estado de emergencia: se obvia el pago
         self.ocupacion[c] = (pasajeros, round(kg + peso, 2))
         self._add_vuelo(nave, h_base, hs, dest)
         self.registros["encomiendas"].append({
