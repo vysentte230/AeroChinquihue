@@ -119,43 +119,7 @@ class menu:# type: ignore
                 return
             if tipo == "3":
                 return
-
-    def aplicar_clima(self, h_base):
-        if self.clima_listo or random.random() >= 0.35:
-            return
-        self.clima_listo = True
-        tormenta = random.random() < 0.5
-        base_min = 60 if tormenta else 20
-        afectados = set()
-        print(
-            f"\n[TORMENTA] ¡Tormenta cerca de las {h_base:02d}:00! Atraso de 1h y vuelos anteriores/de atrás."
-            if tormenta else
-            f"\n[TIEMPO MALO] Atraso a las {h_base:02d}:00: +20 min por nave siguiente y ±1h."
-        )
-        for n, orden in self.naves():
-            for h in HORARIOS:
-                if (tormenta and (h <= h_base or abs(h - h_base) <= 1)) or (not tormenta and abs(h - h_base) <= 1):
-                    c = (n.modelo, h)
-                    self.min_atraso[c] = max(self.min_atraso.get(c, 0), base_min + (orden - 1) * 20)
-                    afectados.add(c)
-
-        avisos = []
-        for cat, rol, campo in [("pasajes", "Pasajero", "pasajero"), ("encomiendas", "Encomienda", "remitente")]:
-            for r in self.registros[cat]:
-                c = (r.get("nave"), r.get("hora_base"))
-                if c in afectados and c[0] and c[1] is not None:
-                    nh = self.hora_txt(c[1], self.min_atraso.get(c, 0))
-                    if r.get("hora") != nh:
-                        r["hora"] = nh
-                        avisos.append(f" - {rol} ya registrado afectado: {r.get(campo)} (nave {c[0]} -> {nh})")
-        for r in self.registros["vuelos"]:
-            c = (r.get("nave"), r.get("hora_base"))
-            if c in afectados and c[0] and c[1] is not None:
-                r["hora"] = self.hora_txt(c[1], self.min_atraso.get(c, 0))
-        if avisos:
-            print("\n[AVISO A QUIENES YA HABÍAN RESERVADO]\n" + "\n".join(avisos))
-        self.guardar()
-
+                
     def _add_vuelo(self, nave, h_base, hs, dest):
         pl, kl = self.libre(nave, h_base)
         self.registros["vuelos"].append({
@@ -224,12 +188,12 @@ class menu:# type: ignore
         return True
 
     def ver_registros(self):
-        print("\n=== VUELOS ===")
+        print("\n VUELOS ")
         for i, v in enumerate(self.registros["vuelos"], 1):
             print(f"{i}. Nave: {v.get('nave')} | {v.get('origen')} -> {v.get('destino')} | {v.get('hora')} | {'LLENO' if v.get('lleno') else 'Disponible'} | Libre: {v.get('pasajeros_libre')} pasajeros / {v.get('peso_libre_kg')} kg")
-        print("\n=== PASAJES ===")
+        print("\n PASAJES ")
         for i, p in enumerate(self.registros["pasajes"], 1):
             print(f"{i}. Nave: {p.get('nave')} | {p.get('pasajero')} ({p.get('cantidad')} pasajeros) | {p.get('origen')} -> {p.get('destino')} | {p.get('hora')} | Total: {clp(p.get('total', 0))}")
-        print("\n=== ENCOMIENDAS ===")
+        print("\n ENCOMIENDAS ")
         for i, e in enumerate(self.registros["encomiendas"], 1):
             print(f"{i}. Nave: {e.get('nave')} | {e.get('remitente')} ({e.get('peso_kg')} kg) | {e.get('origen')} -> {e.get('destino')} | {e.get('hora')} | Total: {clp(e.get('total', 0))}")
