@@ -88,7 +88,8 @@ class VentanaAeroChinquihue(QMainWindow):
 
         g2 = QGroupBox("Destino y Reserva")
         f2 = QFormLayout(g2)
-
+        
+        IVA= 1.19
         self.combo_dest = QComboBox()
         for d, (pb, pk) in DESTINOS.items():
             pb_iva = round(pb * IVA)
