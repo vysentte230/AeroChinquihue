@@ -94,10 +94,10 @@ class VentanaAeroChinquihue(QMainWindow):
         for d, (pb, pk) in DESTINOS.items():
             pb_iva = round(pb * IVA)
             pk_iva = round(pk * IVA)
-        self.combo_dest.addItem(
-            f"{d} — Boleto {clp(pb_iva)} | Encomienda {clp(pk_iva)}/kg (IVA incl.)",
-            d,
-        )
+            self.combo_dest.addItem(
+                f"{d} — Boleto {clp(pb_iva)} | Encomienda {clp(pk_iva)}/kg (IVA incl.)",
+                d,
+            )
 
         self.lbl_tarifa = QLabel()
 
@@ -138,9 +138,17 @@ class VentanaAeroChinquihue(QMainWindow):
         btn_guardar = QPushButton("Confirmar Reserva")
         btn_guardar.setMinimumHeight(38)
 
+        # Estado de emergencia: 100% de descuento mientras esté activo
+        self.lbl_emergencia = QLabel()
+        self.lbl_emergencia.setStyleSheet("color: #b00000; font-weight: bold;")
+        self.btn_emergencia = QPushButton("Declarar estado de emergencia (100% de descuento)")
+        self.btn_emergencia.clicked.connect(self._alternar_emergencia)
+
         lay.addWidget(g1)
         lay.addWidget(g2)
         lay.addWidget(btn_guardar)
+        lay.addWidget(self.btn_emergencia)
+        lay.addWidget(self.lbl_emergencia)
         lay.addStretch()
 
         self.fecha_edit.dateChanged.connect(self._recargar_horas)
@@ -153,6 +161,7 @@ class VentanaAeroChinquihue(QMainWindow):
         btn_guardar.clicked.connect(self._reservar)
 
         self._alternar_tipo()
+        self._actualizar_emergencia()
         self.tabs.addTab(tab, "Reservar")
 
     def _armar_registros(self):
@@ -244,10 +253,27 @@ class VentanaAeroChinquihue(QMainWindow):
             w.setVisible(not es_pasajeros)
         self._actualizar_total()
 
+    def _alternar_emergencia(self):
+        # El gerente declara o levanta el estado de emergencia
+        self.sistema.emergencia = not self.sistema.emergencia
+        self._actualizar_emergencia()
+
+    def _actualizar_emergencia(self):
+        if self.sistema.emergencia:
+            self.lbl_emergencia.setText(">>> ESTADO DE EMERGENCIA ACTIVO: pasajes y encomiendas con 100% de descuento <<<")
+            self.btn_emergencia.setText("Levantar estado de emergencia")
+        else:
+            self.lbl_emergencia.setText("")
+            self.btn_emergencia.setText("Declarar estado de emergencia (100% de descuento)")
+        self._actualizar_total()
+
     def _actualizar_total(self):
         dest = self.combo_dest.currentData()
         pb, pk = DESTINOS[dest]
         self.lbl_tarifa.setText(f"Boleto: {clp(pb)} | Encomienda: {clp(pk)}/kg")
+        if self.sistema.emergencia:
+            self.lbl_total.setText("GRATIS (estado de emergencia: 100% de descuento)")
+            return
         if self.rb_pasajeros.isChecked():
             c = self.spin_pasajeros.value()
             self.lbl_total.setText(f"{clp(pb * c)} ({clp(pb)} x {c})")
@@ -284,7 +310,7 @@ class VentanaAeroChinquihue(QMainWindow):
             self.sistema.registros["pasajes"].append({
                 "fecha": fecha, "nave": nave.modelo, "pasajeros": nombres, "pasajero": ", ".join(nombres),
                 "origen": ORIGEN, "destino": dest, "hora_base": h, "hora": hs,
-                "cantidad": cant, "precio_unitario": pb, "total": pb * cant,
+                "cantidad": cant, "precio_unitario": pb, "total": 0 if self.sistema.emergencia else pb * cant,
             })
         else:
             peso = round(self.spin_kg.value(), 2)
@@ -296,7 +322,7 @@ class VentanaAeroChinquihue(QMainWindow):
             self.sistema.registros["encomiendas"].append({
                 "fecha": fecha, "nave": nave.modelo, "remitente": rem,
                 "origen": ORIGEN, "destino": dest, "hora_base": h, "hora": hs,
-                "peso_kg": peso, "precio_por_kg": pk, "total": int(pk * peso),
+                "peso_kg": peso, "precio_por_kg": pk, "total": 0 if self.sistema.emergencia else int(pk * peso),
             })
             self.txt_rem.clear()
 
