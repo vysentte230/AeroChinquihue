@@ -42,6 +42,16 @@ class menu:# type: ignore
         pasajeros, kg = self.ocupacion.get((nave.modelo, h_base), (0, 0.0))
         return max(0, nave.capacidad - pasajeros), round(max(0.0, nave.peso_kg - kg), 2)
 
+    def aplicar_clima(self, h_base):
+        # Los horarios pueden variar por condiciones atmosféricas o temas logísticos:
+        # se asigna un atraso aleatorio (en minutos) a cada vuelo, una sola vez
+        if self.clima_listo:
+            return
+        for nave, _ in self.naves():
+            for h in HORARIOS:
+                self.min_atraso[(nave.modelo, h)] = random.choice([0, 0, 0, 5, 10, 15, 20, 30])
+        self.clima_listo = True
+
     def estado_txt(self, nave, h_base):
         pl, kl = self.libre(nave, h_base)
         txt = f"Queda espacio: {pl} pasajeros | {kl} kg"
