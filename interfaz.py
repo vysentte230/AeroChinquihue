@@ -91,7 +91,12 @@ class VentanaAeroChinquihue(QMainWindow):
 
         self.combo_dest = QComboBox()
         for d, (pb, pk) in DESTINOS.items():
-            self.combo_dest.addItem(f"{d} — Boleto {clp(pb)} | Encomienda {clp(pk)}/kg", d)
+            pb_iva = round(pb * IVA)
+            pk_iva = round(pk * IVA)
+        self.combo_dest.addItem(
+            f"{d} — Boleto {clp(pb_iva)} | Encomienda {clp(pk_iva)}/kg (IVA incl.)",
+            d,
+        )
 
         self.lbl_tarifa = QLabel()
 
