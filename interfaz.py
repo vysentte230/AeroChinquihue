@@ -10,6 +10,22 @@ from menu import DESTINOS, HORARIOS, ORIGEN, clp, menu, vuelos_fijos_dia
 
 ARCHIVO = "registros.json"
 IVA = 1.19  # factor aplicado a pasajes y encomiendas
+DESCUENTO_ESPECIAL = 0.9  # 10% de descuento para nombres autorizados
+NOMBRES_CON_DESCUENTO = {
+    "jeremias tapia", "brayan martinez", "vicente vargas",
+    "matias riquelme", "jose menares", "joel torres",
+}
+
+
+def normalizar_nombre(nombre):
+    # Compara sin mayusculas ni tildes: 'Joel Torres' == 'joel torres'
+    import unicodedata
+    texto = unicodedata.normalize("NFKD", nombre.strip().lower())
+    return "".join(c for c in texto if not unicodedata.combining(c))
+
+
+def tiene_descuento(nombre):
+    return normalizar_nombre(nombre) in NOMBRES_CON_DESCUENTO
 
 
 class VentanaAeroChinquihue(QMainWindow):
@@ -331,10 +347,15 @@ class VentanaAeroChinquihue(QMainWindow):
                 nombres.append(nom.strip() or f"Pasajero {i}")
 
             self.sistema.ocupacion[clave] = (pasajeros_act + cant, kg_act)
+            # Precio por pasajero: 10% de descuento a los nombres autorizados
+            precios = [round(pb_iva * DESCUENTO_ESPECIAL) if tiene_descuento(n) else pb_iva for n in nombres]
+            total = 0 if self.sistema.emergencia else sum(precios)
+            con_descuento = [n for n in nombres if tiene_descuento(n)]
             self.sistema.registros["pasajes"].append({
                 "fecha": fecha, "nave": nave.modelo, "pasajeros": nombres, "pasajero": ", ".join(nombres),
                 "origen": ORIGEN, "destino": dest, "hora_base": h, "hora": hs,
-                "cantidad": cant, "precio_unitario": pb_iva, "total": 0 if self.sistema.emergencia else pb_iva * cant,
+                "cantidad": cant, "precio_unitario": pb_iva, "total": total,
+                "descuento": con_descuento,
             })
         else:
             peso = round(self.spin_kg.value(), 2)
@@ -342,11 +363,16 @@ class VentanaAeroChinquihue(QMainWindow):
                 QMessageBox.warning(self, "Sin peso", self._estado_txt(fecha, nave, h))
                 return
             rem = self.txt_rem.text().strip() or "Remitente"
+            # 10% de descuento si el remitente está autorizado
+            total_enc = int(pk_iva * peso)
+            if tiene_descuento(rem):
+                total_enc = round(total_enc * DESCUENTO_ESPECIAL)
             self.sistema.ocupacion[clave] = (pasajeros_act, round(kg_act + peso, 2))
             self.sistema.registros["encomiendas"].append({
                 "fecha": fecha, "nave": nave.modelo, "remitente": rem,
                 "origen": ORIGEN, "destino": dest, "hora_base": h, "hora": hs,
-                "peso_kg": peso, "precio_por_kg": pk_iva, "total": 0 if self.sistema.emergencia else int(pk_iva * peso),
+                "peso_kg": peso, "precio_por_kg": pk_iva, "total": 0 if self.sistema.emergencia else total_enc,
+                "descuento": [rem] if tiene_descuento(rem) else [],
             })
             self.txt_rem.clear()
 
