@@ -28,7 +28,7 @@ class VentanaAeroChinquihue(QMainWindow):
         self._armar_registros()
         self._cargar()
 
-        self._cambiar_nave()
+        self._recargar_vuelos_dia()
         self._actualizar_total()
         self._refrescar()
 
