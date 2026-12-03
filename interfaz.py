@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (
     QRadioButton, QSpinBox, QTabWidget, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
-from menu import DESTINOS, HORARIOS, ORIGEN, clp, menu
+from menu import DESTINOS, HORARIOS, ORIGEN, clp, menu, vuelos_fijos_dia
 
 ARCHIVO = "registros.json"
 IVA = 1.19  # factor aplicado a pasajes y encomiendas
@@ -73,18 +73,15 @@ class VentanaAeroChinquihue(QMainWindow):
         self.fecha_edit.setDate(hoy)
         self.fecha_edit.setMinimumDate(hoy)
 
-        self.combo_nave = QComboBox()
-        for n in self.naves:
-            self.combo_nave.addItem(f"{n.modelo} ({n.capacidad} pasajeros | {n.peso_kg} kg)")
-
+        self.combo_vuelo = QComboBox()
+        self.lbl_destino_fijo = QLabel()
         self.lbl_nave = QLabel()
-        self.combo_hora = QComboBox()
         self.lbl_espacio = QLabel()
 
         f1.addRow("Día:", self.fecha_edit)
-        f1.addRow("Nave:", self.combo_nave)
-        f1.addRow("Capacidad:", self.lbl_nave)
-        f1.addRow("Horario:", self.combo_hora)
+        f1.addRow("Vuelo fijo:", self.combo_vuelo)
+        f1.addRow("Trayecto (solo ida):", self.lbl_destino_fijo)
+        f1.addRow("Nave / Capacidad:", self.lbl_nave)
         f1.addRow("Disponible:", self.lbl_espacio)
 
         g2 = QGroupBox("Destino y Reserva")
@@ -150,9 +147,9 @@ class VentanaAeroChinquihue(QMainWindow):
         lay.addWidget(self.lbl_emergencia)
         lay.addStretch()
 
-        self.fecha_edit.dateChanged.connect(self._recargar_horas)
-        self.combo_nave.currentIndexChanged.connect(self._cambiar_nave)
-        self.combo_hora.currentIndexChanged.connect(self._actualizar_espacio)
+        self.fecha_edit.dateChanged.connect(self._recargar_vuelos_dia)
+        self.combo_vuelo.currentIndexChanged.connect(self._actualizar_vuelo_seleccionado)
+
         self.combo_dest.currentIndexChanged.connect(self._actualizar_total)
         self.rb_pasajeros.toggled.connect(self._alternar_tipo)
         self.spin_pasajeros.valueChanged.connect(self._actualizar_total)
@@ -221,28 +218,39 @@ class VentanaAeroChinquihue(QMainWindow):
             return f"{base} [LLENO kg]"
         return base
 
-    def _cambiar_nave(self):
-        n = self._nave()
-        self.lbl_nave.setText(f"{n.modelo} — Máx {n.capacidad} pasajeros / {n.peso_kg} kg")
-        self.spin_pasajeros.setMaximum(n.capacidad)
-        self.spin_kg.setMaximum(float(n.peso_kg))
-        self._recargar_horas()
+    def _recargar_vuelos_dia(self):
+        fecha = self._fecha()
+        vuelos = self._vuelos_del_dia()
+        idx = max(0, self.combo_vuelo.currentIndex())
 
-    def _recargar_horas(self):
-        fecha, nave = self._fecha(), self._nave()
-        idx = max(0, self.combo_hora.currentIndex())
-        self.combo_hora.blockSignals(True)
-        self.combo_hora.clear()
-        for h in HORARIOS:
-            self.combo_hora.addItem(f"{h:02d}:00 — {self._estado_txt(fecha, nave, h)}", h)
-        self.combo_hora.setCurrentIndex(min(idx, len(HORARIOS) - 1))
-        self.combo_hora.blockSignals(False)
-        self._actualizar_espacio()
+        self.combo_vuelo.blockSignals(True)
+        self.combo_vuelo.clear()
+        for v in vuelos:
+            nave = self._nave_por_modelo(v["nave"])
+            h = v["hora"]
+            estado = self._estado_txt(fecha, nave, h) if nave else ""
+            self.combo_vuelo.addItem(
+                f"{h:02d}:00 | [{v['codigo']}] {ORIGEN} -> {v['destino']} ({v['nave']}) — {estado}"
+            )
+        self.combo_vuelo.setCurrentIndex(min(idx, max(0, len(vuelos) - 1)))
+        self.combo_vuelo.blockSignals(False)
+        self._actualizar_vuelo_seleccionado()
 
-    def _actualizar_espacio(self):
-        fecha, nave, h = self._fecha(), self._nave(), self._hora_base()
-        pl, kl = self._libre(fecha, nave, h)
-        self.lbl_espacio.setText(self._estado_txt(fecha, nave, h))
+    def _actualizar_vuelo_seleccionado(self):
+        vuelo = self._vuelo_actual()
+        if not vuelo:
+            return
+        nave = self._nave_por_modelo(vuelo["nave"])
+        fecha = self._fecha()
+        h = vuelo["hora"]
+
+        self.lbl_destino_fijo.setText(f"{vuelo['origen']} -> {vuelo['destino']} (Código {vuelo['codigo']} · Solo ida)")
+        if nave:
+            self.lbl_nave.setText(f"{nave.modelo} — Máx {nave.capacidad} pasajeros / {nave.peso_kg} kg")
+            self.spin_pasajeros.setMaximum(nave.capacidad)
+            self.spin_kg.setMaximum(float(nave.peso_kg))
+            self.lbl_espacio.setText(self._estado_txt(fecha, nave, h))
+        self._actualizar_total()
         
     def _alternar_tipo(self):
         es_pasajeros = self.rb_pasajeros.isChecked()
@@ -267,10 +275,13 @@ class VentanaAeroChinquihue(QMainWindow):
         self._actualizar_total()
 
     def _actualizar_total(self):
-        dest = self.combo_dest.currentData()
+        vuelo = self._vuelo_actual()
+        if not vuelo:
+            return
+        dest = vuelo["destino"]
         pb, pk = DESTINOS[dest]
         pb_iva, pk_iva = round(pb * IVA), round(pk * IVA)
-        self.lbl_tarifa.setText(f"Boleto: {clp(pb_iva)} | Encomienda: {clp(pk_iva)}/kg (IVA incl.)")
+        self.lbl_tarifa.setText(f"{dest}: Boleto {clp(pb_iva)} | Encomienda {clp(pk_iva)}/kg (IVA incl.)")
         if self.sistema.emergencia:
             self.lbl_total.setText("GRATIS (estado de emergencia: 100% de descuento)")
             return
@@ -282,8 +293,20 @@ class VentanaAeroChinquihue(QMainWindow):
             self.lbl_total.setText(f"{clp(int(pk_iva * kg))} ({clp(pk_iva)}/kg x {kg} kg)")
 
     def _reservar(self):
-        fecha, nave, h = self._fecha(), self._nave(), self._hora_base()
-        dest = self.combo_dest.currentData()
+
+        vuelo = self._vuelo_actual()
+        if not vuelo:
+            return
+        nave = self._nave_por_modelo(vuelo["nave"])
+        if not nave:
+            QMessageBox.warning(self, "Error", "No se encontró la nave asignada al vuelo.")
+            return
+
+        fecha = self._fecha()
+        h = vuelo["hora"]
+        dest = vuelo["destino"]
+        codigo = vuelo["codigo"]
+                
         pl, kl = self._libre(fecha, nave, h)
         if pl <= 0 or kl <= 0:
             QMessageBox.warning(self, "Lleno", "Ese vuelo está lleno, elija otro horario o día.")
@@ -335,7 +358,7 @@ class VentanaAeroChinquihue(QMainWindow):
         })
 
         self._guardar()
-        self._recargar_horas()
+        self._recargar_vuelos_dia()
         self._refrescar()
         QMessageBox.information(self, "Guardado", f"Reserva guardada ({fecha} {hs}).\n{self._estado_txt(fecha, nave, h)}")
 
@@ -416,3 +439,19 @@ class VentanaAeroChinquihue(QMainWindow):
         for i, fila in enumerate(filas):
             for j, val in enumerate(fila):
                 tabla.setItem(i, j, QTableWidgetItem(val))
+
+    def _vuelos_del_dia(self):
+       return vuelos_fijos_dia(self.fecha_edit.date().dayOfWeek())
+
+    def _vuelo_actual(self):
+        vuelos = self._vuelos_del_dia()
+        if not vuelos:
+            return None
+        i = self.combo_vuelo.currentIndex()
+        return vuelos[i] if 0 <= i < len(vuelos) else vuelos[0]
+
+    def _nave_por_modelo(self, modelo):
+        for n in self.naves:
+            if n.modelo.strip().lower() == modelo.strip().lower():
+                return n
+        return self.naves[0] if self.naves else None
