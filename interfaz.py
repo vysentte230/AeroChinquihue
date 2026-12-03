@@ -390,18 +390,13 @@ class VentanaAeroChinquihue(QMainWindow):
 
     def _recalcular_vuelos(self):
         naves_map = {n.modelo: n for n in self.naves}
-        filtrados = []
         for v in self.sistema.registros["vuelos"]:
             n = naves_map.get(v.get("nave"))
             f, h = v.get("fecha"), v.get("hora_base")
             if n and f and h is not None:
-                pasajeros, kg = self.sistema.ocupacion.get((f, n.modelo, h), (0, 0.0))
-                if pasajeros <= 0 and kg <= 0:
-                    continue
+                # Los vuelos son fijos: al vaciarse NO se eliminan, solo se libera su cupo
                 pl, kl = self._libre(f, n, h)
                 v.update({"pasajeros_libre": pl, "peso_libre_kg": kl, "lleno": pl <= 0 or kl <= 0})
-                filtrados.append(v)
-        self.sistema.registros["vuelos"] = filtrados
 
     def _quitar_vuelo(self):
         fila = self.t_vuelos.currentRow()
@@ -422,7 +417,7 @@ class VentanaAeroChinquihue(QMainWindow):
                 self.sistema.ocupacion[c] = (max(0, pasajeros - int(reg.get("cantidad", 0))), kg)
             self._recalcular_vuelos()
             self._guardar()
-            self._recargar_horas()
+            self._recargar_vuelos_dia()
             self._refrescar()
 
     def _quitar_encomienda(self):
@@ -436,7 +431,7 @@ class VentanaAeroChinquihue(QMainWindow):
                 self.sistema.ocupacion[c] = (pasajeros, round(max(0.0, kg - float(reg.get("peso_kg", 0.0))), 2))
             self._recalcular_vuelos()
             self._guardar()
-            self._recargar_horas()
+            self._recargar_vuelos_dia()
             self._refrescar()
 
     def _refrescar(self):
