@@ -221,3 +221,74 @@ class menu:# type: ignore
         print("\n ENCOMIENDAS ")
         for i, e in enumerate(self.registros["encomiendas"], 1):
             print(f"{i}. Nave: {e.get('nave')} | {e.get('remitente')} ({e.get('peso_kg')} kg) | {e.get('origen')} -> {e.get('destino')} | {e.get('hora')} | Total: {clp(e.get('total', 0))}")
+
+
+
+CODIGOS_DESTINO = {
+    "20A": "Cochamó",
+    "20B": "Puelo Bajo",
+    "20C": "Contao",
+    "25A": "Río Negro",
+    "25B": "Pupelde",
+    "30A": "Chepu",
+    "30B": "Ayacara",
+    "40A": "Pillán",
+    "40B": "Reñihue",
+    "40C": "Isla Quenac",
+    "40D": "Palqui",
+    "50A": "Chaitén",
+    "50B": "Santa Bárbara",
+}
+
+# Día de la semana: 1 = Lunes ..... 7= domingo
+ITINERARIO_SEMANAL = {
+    1: [  # Lunes
+        {"hora": 9, "codigo": "20A", "nave": "CESSNA 310"},
+        {"hora": 13, "codigo": "40A", "nave": "CESSNA 208 CARAVAN"},
+        {"hora": 17, "codigo": "30A", "nave": "LET 410 UVP-E20"},
+    ],
+    2: [  # Martes
+        {"hora": 9, "codigo": "25A", "nave": "CESSNA 310"},
+        {"hora": 13, "codigo": "50A", "nave": "CESSNA 208 CARAVAN"},
+        {"hora": 17, "codigo": "40C", "nave": "LET 410 UVP-E20"},
+    ],
+    3: [  # Miercoles
+        {"hora": 9, "codigo": "20B", "nave": "CESSNA 310"},
+        {"hora": 13, "codigo": "40B", "nave": "CESSNA 208 CARAVAN"},
+        {"hora": 17, "codigo": "30B", "nave": "LET 410 UVP-E20"},
+    ],
+    4: [  # Jueves
+        {"hora": 9, "codigo": "25B", "nave": "CESSNA 310"},
+        {"hora": 13, "codigo": "30A", "nave": "CESSNA 208 CARAVAN"},
+        {"hora": 17, "codigo": "40D", "nave": "LET 410 UVP-E20"},
+    ],
+    5: [  # Viernes
+        {"hora": 9, "codigo": "20C", "nave": "CESSNA 310"},
+        {"hora": 13, "codigo": "50A", "nave": "CESSNA 208 CARAVAN"},
+        {"hora": 17, "codigo": "40A", "nave": "LET 410 UVP-E20"},
+    ],
+    6: [  # Sábado
+        {"hora": 9, "codigo": "30B", "nave": "CESSNA 310"},
+        {"hora": 13, "codigo": "50B", "nave": "CESSNA 208 CARAVAN"},
+        {"hora": 17, "codigo": "25B", "nave": "LET 410 UVP-E20"},
+    ],
+    7: [  # Domingo
+        {"hora": 9, "codigo": "20A", "nave": "CESSNA 310"},
+        {"hora": 13, "codigo": "30B", "nave": "CESSNA 208 CARAVAN"},
+        {"hora": 17, "codigo": "50B", "nave": "LET 410 UVP-E20"},
+    ],
+}
+
+def vuelos_fijos_dia(dia_semana: int):
+    vuelos = []
+    for item in ITINERARIO_SEMANAL.get(dia_semana, []):
+        destino = CODIGOS_DESTINO[item["codigo"]]
+        vuelos.append({
+            "hora": item["hora"],
+            "codigo": item["codigo"],
+            "nave": item["nave"],
+            "origen": ORIGEN,
+            "destino": destino,
+            "solo_ida": True,
+        })
+    return vuelos
