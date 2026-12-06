@@ -1,5 +1,6 @@
 import json
-from PySide6.QtCore import QDate
+from PySide6.QtCore import QDate, Qt
+from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
     QComboBox, QDateEdit, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
     QInputDialog, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
@@ -42,6 +43,7 @@ class VentanaAeroChinquihue(QMainWindow):
 
         self._armar_reserva()
         self._armar_registros()
+        self._armar_contactos()
         self._cargar()
 
         self._recargar_vuelos_dia()
@@ -199,6 +201,43 @@ class VentanaAeroChinquihue(QMainWindow):
             lay.addWidget(tabla)
 
         self.tabs.addTab(tab, "Registros")
+
+    def _armar_contactos(self):
+        tab = QWidget()
+        lay = QVBoxLayout(tab)
+
+        g = QGroupBox("Contacto AeroChinquihue")
+        f = QFormLayout(g)
+
+        # Numeros y correo de la aerolinea (inventados para el proyecto)
+        self.telefono_fijo = "+56 65 249 3810"
+        self.telefono_celular = "+56 9 8412 7635"
+        self.correo = "contacto@aerochinquihue.cl"
+
+        f.addRow("Telefono fijo:", QLabel(self.telefono_fijo))
+
+        # El celular es clickeable: pregunta antes de "llamar"
+        btn_celular = QPushButton(self.telefono_celular)
+        btn_celular.setCursor(QCursor(Qt.PointingHandCursor))
+        btn_celular.setStyleSheet("text-align: left; border: none; color: #0055aa; text-decoration: underline;")
+        btn_celular.clicked.connect(self._llamar_celular)
+        f.addRow("Celular:", btn_celular)
+
+        f.addRow("Correo:", QLabel(self.correo))
+        f.addRow("Direccion:", QLabel("Aerodromo La Paloma, Puerto Montt"))
+
+        lay.addWidget(g)
+        lay.addStretch()
+        self.tabs.addTab(tab, "Contactos")
+
+    def _llamar_celular(self):
+        # Al hacer click en el celular pregunta si desea llamar
+        respuesta = QMessageBox.question(
+            self, "Llamar", "Desea llamar al " + self.telefono_celular + "?",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+        )
+        if respuesta == QMessageBox.Yes:
+            QMessageBox.information(self, "Llamando", "Llamando al " + self.telefono_celular + " ...")
 
     def _tabla(self, cols):
         t = QTableWidget(0, len(cols))
