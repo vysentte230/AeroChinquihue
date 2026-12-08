@@ -1,7 +1,6 @@
 import json
 import random
 
-
 DESTINOS = {
     "Cochamó": (20000, 5000), "Puelo Bajo": (20000, 5000), "Contao": (20000, 5000),
     "Rio Negro": (25000, 6000), "Pupelde": (25000, 6000),
@@ -9,9 +8,12 @@ DESTINOS = {
     "Pillán": (40000, 12000), "Reñihue": (40000, 12000), "Isla Quenac": (40000, 12000), "Palqui": (40000, 12000),
     "Chaitén": (50000, 15000), "Santa Bárbara": (50000, 15000),
 }
+
 HORARIOS = [8, 9, 11, 14, 17]
 ORIGEN = "Aeródromo La Paloma"
 clp = lambda n: f"${n:,}".replace(",", ".") # type: ignore
+IVA = 1.19
+DESCUENTO_ESPECIAL = 0.9
 
 class menu:# type: ignore
     def __init__(self, lista): # type: ignore
@@ -38,10 +40,22 @@ class menu:# type: ignore
         hs = f"{(m // 60) % 24:02d}:{m % 60:02d}"
         return f"{hs} (antes {h_base:02d}:00)" if extra > 0 else hs
 
-    def libre(self, nave, h_base):
-        pasajeros, kg = self.ocupacion.get((nave.modelo, h_base), (0, 0.0))
+    def libre(self, nave, h_base, fecha=None):
+        clave = (fecha, nave.modelo, h_base) if fecha else (nave.modelo, h_base)
+        pasajeros, kg = self.ocupacion.get(clave, (0, 0.0))
         return max(0, nave.capacidad - pasajeros), round(max(0.0, nave.peso_kg - kg), 2)
 
+    def estado_txt(self, nave, h_base, fecha=None):
+        pl, kl = self.libre(nave, h_base, fecha)
+        txt = f"Queda espacio: {pl} pasajeros | {kl} kg"
+        if pl <= 0 and kl <= 0:
+            return f"{txt} [LLENO por pasajeros y peso]"
+        if pl <= 0:
+            return f"{txt} [LLENO por pasajeros]"
+        if kl <= 0:
+            return f"{txt} [LLENO por peso]"
+        return txt
+    
     def aplicar_clima(self, h_base):
         # Los horarios pueden variar por condiciones atmosféricas o temas logísticos:
         # se asigna un atraso aleatorio (en minutos) a cada vuelo, una sola vez
@@ -51,17 +65,6 @@ class menu:# type: ignore
             for h in HORARIOS:
                 self.min_atraso[(nave.modelo, h)] = random.choice([0, 0, 0, 5, 10, 15, 20, 30])
         self.clima_listo = True
-
-    def estado_txt(self, nave, h_base):
-        pl, kl = self.libre(nave, h_base)
-        txt = f"Queda espacio: {pl} pasajeros | {kl} kg"
-        if pl <= 0 and kl <= 0:
-            return f"{txt} [LLENO por pasajeros y peso]"
-        if pl <= 0:
-            return f"{txt} [LLENO por pasajeros]"
-        if kl <= 0:
-            return f"{txt} [LLENO por peso]"
-        return txt
 
     def mostrar_menu(self):
         while True:
@@ -228,7 +231,7 @@ CODIGOS_DESTINO = {
     "20A": "Cochamó",
     "20B": "Puelo Bajo",
     "20C": "Contao",
-    "25A": "Río Negro",
+    "25A": "Rio Negro",
     "25B": "Pupelde",
     "30A": "Chepu",
     "30B": "Ayacara",
