@@ -2,15 +2,9 @@ import sys
 from pathlib import Path
 from PySide6.QtCore import QFile, QIODevice
 from PySide6.QtUiTools import QUiLoader
-from PySide6.QtWidgets import (
-    QApplication,
-    QDialog,
-    QLineEdit,
-    QMessageBox,
-    QPushButton,
-)
+from PySide6.QtWidgets import (QApplication, QDialog, QLineEdit, QMessageBox, QPushButton)
 
-CONTRASENA_GERENTE = "1234"  # Cámbiala por la contraseña real
+CONTRASENA_GERENTE = "676767"
 BASE_DIR = Path(__file__).resolve().parent
 
 
@@ -72,7 +66,7 @@ class VentanaInicio:
         line_clave.setFocus()
 
         def validar():
-            if line_clave.text() == CONTRASENA_GERENTE:
+            if line_clave.text() == CONTRASENA_GERENTEE:
                 dialogo.accept()
             else:
                 QMessageBox.warning(
@@ -90,8 +84,6 @@ class VentanaInicio:
             self._mostrar_o_activar(self.ventana_gerente)
 
     def abrir_reservas(self):
-        # Si tu ventana de reservas ya está en otro módulo, reemplaza cargar_ui("reservas.ui")
-        # por la instancia de tu clase ya lista.
         if self.ventana_reservas is None or not self.ventana_reservas.isVisible():
             self.ventana_reservas = cargar_ui("reservas.ui")
         self._mostrar_o_activar(self.ventana_reservas)
