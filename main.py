@@ -2,7 +2,9 @@ import sys
 from PySide6.QtWidgets import QApplication
 from listadoble import ListaDoble
 from interfaz import VentanaAeroChinquihue
-
+from inicio import VentanaInicio
+from gerente import GestorOperaciones
+from pathlib import Path
 
 class Nave:
     def __init__(self, modelo, capacidad, peso_kg): # type: ignore
@@ -20,8 +22,12 @@ class main:
 
     def iniciar(self):
         app = QApplication(sys.argv)
-        ventana = VentanaAeroChinquihue(self.lista)
-        ventana.show()
+        ruta_gerente = Path(__file__).resolve().parent / "gerente.ui"
+        ventana3 = GestorOperaciones(str(ruta_gerente))
+        ventana2 = VentanaAeroChinquihue(self.lista)
+        ventana1 = VentanaInicio(ventana_reservas=ventana2)
+        ventana1.asignar_ventana_gerente(ventana3)
+        ventana1.show()
         sys.exit(app.exec())
 
 

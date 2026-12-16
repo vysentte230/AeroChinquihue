@@ -2,7 +2,14 @@ import sys
 from pathlib import Path
 from PySide6.QtCore import QFile, QIODevice
 from PySide6.QtUiTools import QUiLoader
-from PySide6.QtWidgets import (QApplication, QDialog, QLineEdit, QMessageBox, QPushButton)
+from gerente import GestorOperaciones
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+)
 
 CONTRASENA_GERENTE = "676767"
 BASE_DIR = Path(__file__).resolve().parent
@@ -25,17 +32,18 @@ def cargar_ui(nombre_archivo: str):
 
 
 class VentanaInicio:
-    def __init__(self):
+    def __init__(self, ventana_reservas=None):
         self.ui = cargar_ui("inicio.ui")
-        self.ventana_gerente = None
-        self.ventana_reservas = None
+        self.ventana_gerente = None  # Inicializar la referencia a la ventana del gerente como None
+        self.ventana_reservas = ventana_reservas
 
-        self.btn_gerente = self.ui.findChild(QPushButton, "btn_gerente")
-        self.btn_reservas = self.ui.findChild(QPushButton, "btn_reservas")
+        # Soporta los objectName actuales de inicio.ui y los nombres esperados
+        self.btn_gerente = self.ui.findChild(QPushButton, "btn_gerente") or self.ui.findChild(QPushButton, "btn_entrar")
+        self.btn_reservas = self.ui.findChild(QPushButton, "btn_reservas") or self.ui.findChild(QPushButton, "pushButton_2")
 
         if self.btn_gerente is None or self.btn_reservas is None:
             raise AttributeError(
-                "Verifica que 'btn_gerente' y 'btn_reservas' existan en inicio.ui"
+                "Verifica los nombres de los botones en inicio.ui"
             )
 
         self.btn_gerente.clicked.connect(self.solicitar_acceso_gerente)
@@ -50,20 +58,27 @@ class VentanaInicio:
         ventana.activateWindow()
 
     def solicitar_acceso_gerente(self):
-        dialogo = cargar_ui("login_gerente.ui")
-        if not isinstance(dialogo, QDialog):
-            raise TypeError("login_gerente.ui debe tener como raíz un QDialog.")
-
-        line_clave = dialogo.findChild(QLineEdit, "lineEdit_clave")
-        btn_entrar = dialogo.findChild(QPushButton, "btn_entrar")
-
-        if line_clave is None or btn_entrar is None:
-            raise AttributeError(
-                "Verifica que 'lineEdit_clave' y 'btn_entrar' existan en login_gerente.ui"
-            )
+        line_clave = self.ui.findChild(QLineEdit, "lineEdit_clave")
+        if line_clave is None:
+            raise AttributeError("Verifica que 'lineEdit_clave' exista en inicio.ui")
 
         line_clave.setEchoMode(QLineEdit.EchoMode.Password)
-        line_clave.setFocus()
+
+        if line_clave.text() == CONTRASENA_GERENTE:
+            line_clave.clear()
+            if self.ventana_gerente is None:
+                self.ventana_gerente = GestorOperaciones(str(BASE_DIR / "gerente.ui"))
+
+            if hasattr(self.ventana_gerente, "mostrar"):
+                self.ventana_gerente.mostrar()
+            else:
+                self._mostrar_o_activar(self.ventana_gerente)
+        else:
+            QMessageBox.warning(
+                self.ui, "Acceso denegado", "Contraseña incorrecta."
+            )
+            line_clave.clear()
+            line_clave.setFocus()
 
         def validar():
             if line_clave.text() == CONTRASENA_GERENTE:
@@ -78,19 +93,22 @@ class VentanaInicio:
         btn_entrar.clicked.connect(validar)
         line_clave.returnPressed.connect(validar)
 
+
         if dialogo.exec() == QDialog.DialogCode.Accepted:
-            if self.ventana_gerente is None or not self.ventana_gerente.isVisible():
-                self.ventana_gerente = cargar_ui("gerente.ui")
-            self._mostrar_o_activar(self.ventana_gerente)
+            if self.ventana_gerente is None:
+                self.ventana_gerente = GestorOperaciones(str(BASE_DIR / "gerente.ui"))
+
+            if hasattr(self.ventana_gerente, "mostrar"):
+                self.ventana_gerente.mostrar()
+            else:
+                self._mostrar_o_activar(self.ventana_gerente)
 
     def abrir_reservas(self):
-        if self.ventana_reservas is None or not self.ventana_reservas.isVisible():
-            self.ventana_reservas = cargar_ui("reservas.ui")
-        self._mostrar_o_activar(self.ventana_reservas)
+        if self.ventana_reservas is not None:
+            self._mostrar_o_activar(self.ventana_reservas)
 
+    def asignar_ventana_gerente(self, ventana_gerente):
+        self.ventana_gerente = ventana_gerente
 
-if __name__ == "__main__":
-    app = QApplication(sys.argv)
-    inicio = VentanaInicio()
-    inicio.mostrar()
-    sys.exit(app.exec())
+    def show(self):
+        self.ui.show()
