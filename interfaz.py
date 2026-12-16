@@ -4,7 +4,7 @@ from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
     QComboBox, QDateEdit, QDoubleSpinBox, QFormLayout, QGroupBox, QHBoxLayout,
     QInputDialog, QLabel, QLineEdit, QMainWindow, QMessageBox, QPushButton,
-    QRadioButton, QSpinBox, QTabWidget, QTableWidget, QTableWidgetItem,
+    QAbstractSpinBox, QRadioButton, QSpinBox, QTabWidget, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
 from controlador import ControladorAeroChinquihue
@@ -16,6 +16,137 @@ NOMBRES_CON_DESCUENTO = {
     "matias riquelme", "jose menares", "joel torres",
 }
 
+ESTILO_BLANCO = """
+QMainWindow, QWidget {
+    background-color: #ffffff;
+    color: #000000;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 13px;
+}
+QTabWidget::pane {
+    border: 1px solid #d0d0d0;
+    border-radius: 8px;
+    background-color: #ffffff;
+}
+QTabBar::tab {
+    background-color: #f2f2f2;
+    color: #000000;
+    border: 1px solid #d0d0d0;
+    border-bottom: none;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    padding: 8px 18px;
+    margin-right: 4px;
+    font-weight: 600;
+}
+QTabBar::tab:selected {
+    background-color: #15558f;
+    color: #ffffff;
+    border-color: #15558f;
+}
+QGroupBox {
+    background-color: #ffffff;
+    border: 1px solid #d5d5d5;
+    border-radius: 8px;
+    margin-top: 12px;
+    padding: 14px 12px 10px 12px;
+    font-weight: 600;
+    color: #000000;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    left: 10px;
+    padding: 0 6px;
+    background-color: #ffffff;
+    color: #000000;
+}
+QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {
+    background-color: #ffffff;
+    color: #000000;
+    border: 1px solid #bdbdbd;
+    border-radius: 6px;
+    padding: 6px 8px;
+}
+QComboBox:focus, QDateEdit:focus {
+    border: 2px solid #15558f;
+}
+QComboBox QAbstractItemView {
+    background-color: #ffffff;
+    color: #000000;
+    selection-background-color: #15558f;
+    selection-color: #ffffff;
+    border: 1px solid #000000;
+}
+QComboBox#combo_dest::drop-down {
+    width: 0px;
+    border: none;
+}
+QComboBox#combo_dest::down-arrow {
+    image: none;
+    width: 0px;
+}
+QPushButton {
+    background-color: #f2f2f2;
+    color: #000000;
+    border: 1px solid #bdbdbd;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-weight: 600;
+}
+QPushButton:hover {
+    background-color: #e4e4e4;
+}
+QPushButton#btn_paso_azul {
+    background-color: #ffffff;
+    color: #15558f;
+    border: 1.5px solid #15558f;
+    border-radius: 6px;
+    padding: 4px 10px;
+    min-width: 34px;
+    font-weight: 700;
+}
+QPushButton#btn_paso_azul:hover {
+    background-color: #15558f;
+    color: #ffffff;
+}
+QPushButton#btn_confirmar {
+    background-color: #16a34a;
+    color: #ffffff;
+    border: none;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 10px 16px;
+}
+QPushButton#btn_confirmar:hover {
+    background-color: #15803d;
+}
+QPushButton#btn_emergencia {
+    background-color: #dc2626;
+    color: #ffffff;
+    border: none;
+    font-weight: 700;
+    padding: 9px 16px;
+}
+QPushButton#btn_emergencia:hover {
+    background-color: #b91c1c;
+}
+QTableWidget {
+    background-color: #ffffff;
+    alternate-background-color: #fafafa;
+    color: #000000;
+    border: 1px solid #d0d0d0;
+    gridline-color: #e5e5e5;
+}
+QHeaderView::section {
+    background-color: #15558f;
+    color: #ffffff;
+    padding: 6px 8px;
+    border: none;
+    border-right: 1px solid #2b6ca3;
+    font-weight: 600;
+}
+"""
 
 def normalizar_nombre(nombre):
     # Compara sin mayusculas ni tildes: 'Joel Torres' == 'joel torres'
@@ -36,10 +167,32 @@ class VentanaAeroChinquihue(QMainWindow):
         self.controlador = ControladorAeroChinquihue(self.sistema, self.naves)
 
         self.setWindowTitle("AeroChinquihue")
-        self.resize(980, 660)
+        self.resize(1000, 680)
+        self.setStyleSheet(ESTILO_BLANCO)
+
+        central = QWidget()
+        layout_principal = QVBoxLayout(central)
+        layout_principal.setContentsMargins(14, 12, 14, 14)
+        layout_principal.setSpacing(10)
+
+        barra_azul = QWidget()
+        barra_azul.setStyleSheet("background-color: #15558f; border-radius: 8px; padding: 8px 14px;")
+        barra_lay = QHBoxLayout(barra_azul)
+        barra_lay.setContentsMargins(10, 4, 10, 4)
+
+        lbl_titulo = QLabel("AeroChinquihue")
+        lbl_titulo.setStyleSheet("color: #ffffff; background: transparent; font-size: 16px; font-weight: 700;")
+        lbl_base = QLabel(ORIGEN)
+        lbl_base.setStyleSheet("color: #ffffff; background: transparent; font-size: 12px;")
+
+        barra_lay.addWidget(lbl_titulo)
+        barra_lay.addStretch()
+        barra_lay.addWidget(lbl_base)
 
         self.tabs = QTabWidget()
-        self.setCentralWidget(self.tabs)
+        layout_principal.addWidget(barra_azul)
+        layout_principal.addWidget(self.tabs)
+        self.setCentralWidget(central)
 
         self._armar_reserva()
         self._armar_registros()
@@ -105,6 +258,7 @@ class VentanaAeroChinquihue(QMainWindow):
         g2 = QGroupBox("Destino y Reserva")
         f2 = QFormLayout(g2)
         self.combo_dest = QComboBox()
+        self.combo_dest.setObjectName("combo_dest")
         for d, _ in DESTINOS.items():
             tarifa_txt, _, _, _ = self.controlador.calcular_tarifas_y_total(d, True, 1, 1.0)
             self.combo_dest.addItem(f"{d} — {tarifa_txt.split(': ', 1)[-1]}", d)
@@ -122,6 +276,24 @@ class VentanaAeroChinquihue(QMainWindow):
 
         self.spin_pasajeros = QSpinBox()
         self.spin_pasajeros.setRange(1, 50)
+        self.spin_pasajeros.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+
+        btn_menos_1 = QPushButton("-1")
+        btn_menos_1.setObjectName("btn_paso_azul")
+        btn_menos_1.setCursor(QCursor(Qt.PointingHandCursor))
+        btn_menos_1.clicked.connect(lambda: self.spin_pasajeros.setValue(self.spin_pasajeros.value() - 1))
+
+        btn_mas_1 = QPushButton("+1")
+        btn_mas_1.setObjectName("btn_paso_azul")
+        btn_mas_1.setCursor(QCursor(Qt.PointingHandCursor))
+        btn_mas_1.clicked.connect(lambda: self.spin_pasajeros.setValue(self.spin_pasajeros.value() + 1))
+
+        fila_pasajeros = QHBoxLayout()
+        fila_pasajeros.setContentsMargins(0, 0, 0, 0)
+        fila_pasajeros.setSpacing(6)
+        fila_pasajeros.addWidget(self.spin_pasajeros, 1)
+        fila_pasajeros.addWidget(btn_menos_1)
+        fila_pasajeros.addWidget(btn_mas_1)
 
         self.spin_kg = QDoubleSpinBox()
         self.spin_kg.setRange(0.5, 5000.0)
@@ -141,18 +313,22 @@ class VentanaAeroChinquihue(QMainWindow):
         f2.addRow("Destino:", self.combo_dest)
         f2.addRow("Tarifas:", self.lbl_tarifa)
         f2.addRow("Tipo:", fila_tipo)
-        f2.addRow(self.lbl_pasajeros, self.spin_pasajeros)
+        f2.addRow(self.lbl_pasajeros, fila_pasajeros)
         f2.addRow(self.lbl_kg, self.spin_kg)
         f2.addRow(self.lbl_rem, self.txt_rem)
         f2.addRow("Total:", self.lbl_total)
 
         btn_guardar = QPushButton("Confirmar Reserva")
-        btn_guardar.setMinimumHeight(38)
+        btn_guardar.setObjectName("btn_confirmar")
+        btn_guardar.setMinimumHeight(40)
+        btn_guardar.setCursor(QCursor(Qt.PointingHandCursor))
 
         # Estado de emergencia: 100% de descuento mientras esté activo
         self.lbl_emergencia = QLabel()
         self.lbl_emergencia.setStyleSheet("color: #b00000; font-weight: bold;")
         self.btn_emergencia = QPushButton("Declarar estado de emergencia (100% de descuento)")
+        self.btn_emergencia.setObjectName("btn_emergencia")
+        self.btn_emergencia.setCursor(QCursor(Qt.PointingHandCursor))
         self.btn_emergencia.clicked.connect(self._alternar_emergencia)
 
         lay.addWidget(g1)
@@ -216,7 +392,7 @@ class VentanaAeroChinquihue(QMainWindow):
         # El celular es clickeable: pregunta antes de "llamar"
         btn_celular = QPushButton(self.telefono_celular)
         btn_celular.setCursor(QCursor(Qt.PointingHandCursor))
-        btn_celular.setStyleSheet("text-align: left; border: none; color: #0055aa; text-decoration: underline;")
+        btn_celular.setStyleSheet("text-align: left; background: transparent; border: none; color: #000000; text-decoration: underline;")
         btn_celular.clicked.connect(self._llamar_celular)
         f.addRow("Celular:", btn_celular)
 
