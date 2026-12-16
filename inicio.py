@@ -66,7 +66,7 @@ class VentanaInicio:
         line_clave.setFocus()
 
         def validar():
-            if line_clave.text() == CONTRASENA_GERENTEE:
+            if line_clave.text() == CONTRASENA_GERENTE:
                 dialogo.accept()
             else:
                 QMessageBox.warning(
