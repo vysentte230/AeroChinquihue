@@ -65,7 +65,7 @@
     </rect>
    </property>
    <property name="text">
-    <string>Contraseña de gerente</string>
+    <string>clave</string>
    </property>
   </widget>
  </widget>
