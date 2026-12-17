@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 
-CONTRASENA_GERENTE = "676767"
+CONTRASENA_GERENTE = "1234"
 BASE_DIR = Path(__file__).resolve().parent
 
 
