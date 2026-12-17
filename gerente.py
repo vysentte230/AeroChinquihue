@@ -1,15 +1,18 @@
+import json
 import sys
+from datetime import date
 from pathlib import Path
 from PySide6.QtCore import QFile, QIODevice
 from PySide6.QtUiTools import QUiLoader
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QLabel
 
 
 class GestorOperaciones:
     MARGEN_GANANCIA = 0.25
 
     def __init__(self, ui_path: str):
-        archivo = QFile(ui_path)
+        self.ui_path = Path(ui_path)
+        archivo = QFile(str(self.ui_path))
         if not archivo.open(QIODevice.ReadOnly):
             raise FileNotFoundError(f"No se pudo abrir el archivo UI: {ui_path}")
 
@@ -20,79 +23,66 @@ class GestorOperaciones:
         if self.ventana is None:
             raise RuntimeError("Error al cargar la interfaz desde el archivo .ui")
 
-        # Datos de ejemplo registrados en el día (montos de cada vuelo y encomienda)
-        self.vuelos_del_dia: list[float] = [120.0, 250.0, 180.0]
-        self.encomiendas_registradas: list[float] = [45.0, 80.0, 60.0, 35.0]
-
-        self._conectar_controles_si_existen()
         self.actualizar_resumen()
 
-    def _conectar_controles_si_existen(self) -> None:
-        # Si agregaste botones y cajas numéricas en Designer, se conectan automáticamente
-        btn_vuelo = self.ventana.findChild(object, "btn_agregar_vuelo")
-        inp_vuelo = self.ventana.findChild(object, "spin_monto_vuelo")
-        if btn_vuelo is not None and inp_vuelo is not None:
-            btn_vuelo.clicked.connect(
-                lambda: self.agregar_vuelo(float(inp_vuelo.value()))
-            )
+    def _cargar_datos_del_dia(self):
+        fecha_hoy = date.today().strftime("%Y-%m-%d")
+        ruta_json = self.ui_path.resolve().parent / "registros.json"
+        if not ruta_json.exists():
+            ruta_json = self.ui_path.resolve().parent.parent / "registros.json"
 
-        btn_encom = self.ventana.findChild(object, "btn_agregar_encomienda")
-        inp_encom = self.ventana.findChild(object, "spin_monto_encomienda")
-        if btn_encom is not None and inp_encom is not None:
-            btn_encom.clicked.connect(
-                lambda: self.agregar_encomienda(float(inp_encom.value()))
-            )
+        data = {}
+        if ruta_json.exists():
+            try:
+                with open(ruta_json, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, json.JSONDecodeError):
+                data = {}
 
-    def agregar_vuelo(self, monto: float) -> None:
-        if monto <= 0:
-            QMessageBox.warning(self.ventana, "Monto inválido", "Ingresa un monto mayor a 0.")
-            return
-        self.vuelos_del_dia.append(monto)
-        self.actualizar_resumen()
+        reg = data.get("registros", {})
+        pasajes_hoy = [p for p in reg.get("pasajes", []) if p.get("fecha") == fecha_hoy]
+        encom_hoy = [e for e in reg.get("encomiendas", []) if e.get("fecha") == fecha_hoy]
 
-    def agregar_encomienda(self, monto: float) -> None:
-        if monto <= 0:
-            QMessageBox.warning(self.ventana, "Monto inválido", "Ingresa un monto mayor a 0.")
-            return
-        self.encomiendas_registradas.append(monto)
-        self.actualizar_resumen()
+        cant_pasajes = sum(int(p.get("cantidad", 1)) for p in pasajes_hoy)
+        total_pasajes = sum(float(p.get("total", 0)) for p in pasajes_hoy)
+
+        cant_encom = len(encom_hoy)
+        total_encom = sum(float(e.get("total", 0)) for e in encom_hoy)
+
+        return cant_pasajes, total_pasajes, cant_encom, total_encom
 
     def _set_texto(self, nombre_widget: str, texto: str) -> None:
-        widget = self.ventana.findChild(object, nombre_widget)
-        if widget is not None and hasattr(widget, "setText"):
+        widget = self.ventana.findChild(QLabel, nombre_widget)
+        if widget is not None:
             widget.setText(texto)
 
     def actualizar_resumen(self) -> None:
-        cant_vuelos = len(self.vuelos_del_dia)
-        total_vuelos = sum(self.vuelos_del_dia)
+        cant_pasajes, total_pasajes, cant_encom, total_encom = self._cargar_datos_del_dia()
+        suma_total = total_pasajes + total_encom
+        ganancia_dia = suma_total * self.MARGEN_GANANCIA
 
-        cant_encom = len(self.encomiendas_registradas)
-        total_encom = sum(self.encomiendas_registradas)
+        # Pestaña 1: Vuelos (pasajes del día)
+        self._set_texto("label_4", f"Pasajes vendidos hoy: {cant_pasajes}")
+        self._set_texto("label", f"Total pasajes hoy: ${total_pasajes:,.0f}".replace(",", "."))
 
-        suma_total = total_vuelos + total_encom
-        ganancia_25 = suma_total * self.MARGEN_GANANCIA
+        # Pestaña 2: Encomiendas del día
+        self._set_texto("label_5", f"Encomiendas registradas hoy: {cant_encom}")
+        self._set_texto("label_2", f"Total encomiendas hoy: ${total_encom:,.0f}".replace(",", "."))
 
-        # Ventana / Pestaña 1: Vuelos del día
-        self._set_texto("lbl_total_vuelos_cant", str(cant_vuelos))
-        self._set_texto("lbl_monto_vuelos", f"${total_vuelos:,.2f}")
-
-        # Ventana / Pestaña 2: Encomiendas registradas
-        self._set_texto("lbl_total_encom_cant", str(cant_encom))
-        self._set_texto("lbl_monto_encom", f"${total_encom:,.2f}")
-
-        # Ventana / Pestaña 3: Totales combinados y ganancia del 25%
-        self._set_texto("lbl_res_vuelos", f"${total_vuelos:,.2f}")
-        self._set_texto("lbl_res_encom", f"${total_encom:,.2f}")
-        self._set_texto("lbl_suma_total", f"${suma_total:,.2f}")
-        self._set_texto("lbl_ganancia_25", f"${ganancia_25:,.2f}")
+        # Pestaña 3: Ganancias del día
+        self._set_texto("Ganancias", f"Suma pasajes + encomiendas: ${suma_total:,.0f}".replace(",", "."))
+        self._set_texto("label_3", f"Ganancia del día (25%): ${ganancia_dia:,.0f}".replace(",", "."))
 
     def mostrar(self) -> None:
+        self.actualizar_resumen()
         self.ventana.show()
+        self.ventana.raise_()
+        self.ventana.activateWindow()
 
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    ruta_ui = Path(__file__).with_name("panel_vuelos_encomiendas.ui")
+    ruta_ui = Path(__file__).with_name("gerente.ui")
     gestor = GestorOperaciones(str(ruta_ui))
     gestor.mostrar()
     sys.exit(app.exec())
